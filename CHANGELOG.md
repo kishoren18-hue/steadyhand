@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 (2026-11-29)
+
+- New: people with transradial amputation. The TMR dataset (Simon et al.,
+  PLOS ONE 2023; 6 people, 32 channels, 24 motions, before and after targeted
+  muscle reinnervation) via LibEMG. LibEMG's 0.90 misfired on 30.7% of
+  decisions with no deliberate change; retraining plus the adaptive cutoff kept
+  every person at or below every target, with 24 or 8 motions, before or after
+  surgery.
+- New: 121 days from one person (Kaufmann et al., EMBC 2010, via LibEMG),
+  151,612 test decisions. The personal cutoff drifted over target at 4 of 6
+  levels; the adaptive cutoff did not.
+- `drift.py --keep` runs on a subset of motions; single-person datasets start
+  the adaptive cutoff from the personal cutoff.
+- Paper: new results subsection and table, two more related-work citations
+  (Lin et al. 2023; Raghu, MacIsaac and Scheme 2024).
+
 ## 0.3.0 (2026-11-11)
 
 - **Fixed: a confident "rest" prediction no longer counts as a misfire.** It

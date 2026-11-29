@@ -6,7 +6,9 @@ Each person gets their own (user-specific) LDA model, the usual clinical setup:
   test stream  all of series 2, in recording order (after the change)
 
 The change is a 45-degree armband rotation (ciil), new arm positions
-(limbpos), or simply a later session (uci, 3dc).
+(limbpos), a later session (uci, 3dc), later repetitions by people with
+transradial amputation (tmr_pre, tmr_post), or 111 later days (multiday, one
+person; with no other people, adaptive rules start from the personal cutoff).
 
 Misfire = the device moves in a way the user did not intend (output is a
 movement class, not "rest", and differs from the intended class). A confident
@@ -44,7 +46,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).parent))
-from data import build_features, REST
+from data import build_features, REST, GESTURES
 from common import Model
 from steadyhand.risk import misfire_curve, candidate_thresholds, harmful
 from steadyhand.cutoffs import crc_threshold, personal_cutoff
@@ -128,10 +130,20 @@ def main():
     ap.add_argument("--dataset", required=True)
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", default="results")
+    ap.add_argument("--keep", default="", help="comma-separated gesture names to "
+                    "keep (default all); results are saved as <dataset>-<n>class")
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(exist_ok=True)
-    rest = REST[a.dataset]
     X, y, subj, series, seg = build_features(a.dataset, a.data, out / f"features_{a.dataset}.npz")
+    rest = REST[a.dataset]
+    if a.keep:
+        names = GESTURES[a.dataset]
+        keep = [names.index(g.strip()) for g in a.keep.split(",")]
+        k = np.isin(y, keep)
+        X, subj, series, seg = X[k], subj[k], series[k], seg[k]
+        y = np.searchsorted(np.sort(keep), y[k])
+        rest = int(np.searchsorted(np.sort(keep), rest))
+        a.dataset = f"{a.dataset}-{len(keep)}class"
     K = int(y.max()) + 1
     people = np.unique(subj)
     scored = {}
@@ -165,13 +177,20 @@ def main():
             add(f"{s_name}+fixed", np.nan, me[s_name]["conf"] > 0.9, s=me[s_name], t=0.9)
         for al in TARGETS:
             t_per = personal_cutoff(me["cal"]["conf"], me["cal"]["wrong"], al)
-            t_bef = crc(others, "cal", grid_all, al)
-            t_aft = crc(others, "test", grid_all, al)
             t_orc = personal_cutoff(te["conf"], te["wrong"], al)
-            for name, t in [("personal", t_per), ("conformal-before", t_bef),
-                            ("conformal-after", t_aft),
-                            ("conformal-before+personal", max(t_bef, t_per)),
-                            ("oracle-static", t_orc)]:
+            if others:
+                t_bef = crc(others, "cal", grid_all, al)
+                t_aft = crc(others, "test", grid_all, al)
+                cands = [("personal", t_per), ("conformal-before", t_bef),
+                         ("conformal-after", t_aft),
+                         ("conformal-before+personal", max(t_bef, t_per)),
+                         ("oracle-static", t_orc)]
+            else:
+                # single-person dataset (multiday): no other people to calibrate
+                # on, so every adaptive rule starts from the personal cutoff
+                t_bef = t_per
+                cands = [("personal", t_per), ("oracle-static", t_orc)]
+            for name, t in cands:
                 add(name, al, te["conf"] > t, t=t)
             tau1 = min(to_score(t_bef), S_MAX)
             for eta in (ETAS if al == 0.05 else [ETA]):

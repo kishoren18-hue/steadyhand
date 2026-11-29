@@ -203,6 +203,56 @@ for k, w in (("wilRAvsA", w1), ("wilAvsOracle", w2), ("wilRAvsRF", w3)):
     macros[k] = f"10^{{{int(np.floor(np.log10(max(w.pvalue, 1e-300))))+1}}}"
 macros["deltaMovesRAvsRF"] = f"{100 * (rfx.correct_moves.mean() - ra.correct_moves.mean()):.1f}"
 
+
+# ============================================================ amputees, months
+# Reported separately from the four-dataset pool above (nPeople): the same six
+# people appear before and after reinnervation, and multiday is one person.
+EX = [("tmr_pre", "Amputation, pre-TMR"), ("tmr_post", "Amputation, post-TMR"),
+      ("tmr_pre-8class", "Pre-TMR, 8 motions"), ("tmr_post-8class", "Post-TMR, 8 motions"),
+      ("multiday", "One person, 111 days")]
+EXTAG = {"tmr_pre": "tmrPre", "tmr_post": "tmrPost", "tmr_pre-8class": "tmrPreEight",
+         "tmr_post-8class": "tmrPostEight", "multiday": "days"}
+ex = {d: pd.read_csv(R / f"drift_{d}.csv") for d, _ in EX}
+EXM = [("Fixed 0.90", "fixed", None), ("Personal", "personal", 0.05),
+       ("Adaptive", "adaptive", 0.05), ("Retrain + fixed 0.90", "retrain+fixed", None),
+       ("Retrain + adaptive", "retrain+adaptive", 0.05)]
+with open(P / "tables" / "amputee.tex", "w") as f:
+    f.write("\\begin{tabular}{@{}l" + "rr" * len(EXM) + "@{}}\n\\toprule\n & ")
+    f.write(" & ".join(f"\\multicolumn{{2}}{{c}}{{{l}}}" for l, _, _ in EXM) + " \\\\\n")
+    f.write("".join(f"\\cmidrule(lr){{{2 + 2 * i}-{3 + 2 * i}}}" for i in range(len(EXM))) + "\n")
+    f.write("Data (people, motions)" + " & Mean & Worst" * len(EXM) + " \\\\\n\\midrule\n")
+    for d, name in EX:
+        df = ex[d]
+        n, K = df.person.nunique(), 24 if "8class" not in d and "tmr" in d else 8 if "tmr" in d else 11
+        cells = []
+        for _, m, a in EXM:
+            g = at(df, m, a)
+            cells += [num(g.misfire.mean()), num(g.misfire.max())]
+        f.write(f"{name} ({n}, {K}) & " + " & ".join(cells) + " \\\\\n")
+    f.write("\\bottomrule\n\\end{tabular}\n")
+for d, _ in EX:
+    t, df = EXTAG[d], ex[d]
+    macros[f"{t}Acc"] = pc(df.groupby("person").accuracy.first().mean())
+    macros[f"{t}RetrainAcc"] = pc(at(df, "retrain+fixed", None).accuracy_stream.mean())
+    macros[f"{t}N"] = str(df.person.nunique())
+    macros[f"{t}T"] = f"{int(df.decisions.iloc[0]):,}".replace(",", "{,}")
+    for m, k in (("fixed", "F"), ("retrain+fixed", "RF"), ("roc-per-class", "Roc")):
+        g = at(df, m, None)
+        macros[f"{t}{k}Mean"] = pc(g.misfire.mean()); macros[f"{t}{k}Worst"] = pc(g.misfire.max())
+        macros[f"{t}{k}Moves"] = pc(g.correct_moves.mean())
+    for m, k in (("personal", "P"), ("adaptive", "A"), ("retrain+adaptive", "RA"),
+                 ("oracle-static", "O"), ("retrain-10%+adaptive", "RAten")):
+        g = at(df, m, 0.05)
+        macros[f"{t}{k}Mean"] = pc(g.misfire.mean()); macros[f"{t}{k}Worst"] = pc(g.misfire.max())
+        macros[f"{t}{k}Moves"] = pc(g.correct_moves.mean()); macros[f"{t}{k}Over"] = str(over(g, 0.05))
+        kk = df[df.method == m]
+        macros[f"{t}{k}OverAll"] = str(int(sum(over(kk[np.isclose(kk.alpha, al)], al)
+                                               for al in kk.alpha.unique())))
+        macros[f"{t}{k}Cells"] = str(int(len(kk)))
+ad_ex = pd.concat([ex[d][ex[d].method.str.match(r"adaptive(-eta|$)")] for d, _ in EX])
+macros["exViol"] = str(int((ad_ex.bound_value > ad_ex.bound + 1e-12).sum()))
+macros["exRuns"] = str(len(ad_ex))
+
 # ============================================================ motion-level (3DC)
 g3 = pd.read_csv(R / "groups_3dc.csv")
 o = g3[(g3.setup == "own") & np.isclose(g3.alpha, 0.075)]

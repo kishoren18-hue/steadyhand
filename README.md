@@ -62,7 +62,23 @@ With a model shared across people, cutoffs tuned on the training data broke ever
 
 The importance-weighted update keeps its bound in expectation (it held in all 546 runs), and retraining plus the adaptive cutoff met every target on average on every dataset, but **7 of 91 users went above 5% (worst 10.0%)**. Sparse feedback is the main open problem.
 
-### 5. Acting on what's certain helps grasping
+### 5. People with amputation, and four months of use
+
+Six people with transradial amputation ([TMR dataset](https://github.com/LibEMG/TMR_ShirleyRyanAbilityLab), 32 channels, 24 motions, recorded before and after targeted muscle reinnervation), each with their own model, tested on later repetitions in the same session. **With no deliberate change at all, LibEMG's 0.90 misfired on 30.7% of decisions (worst person 57.3%).** A personal cutoff tuned to 5% on each person's calibration repetitions went over 5% for 3 of 6 people (worst 10.0%).
+
+| 6 people with amputation, before reinnervation, 5% target | Mean misfire | Worst person |
+|---|---|---|
+| LibEMG 0.90 | 30.7% | 57.3% |
+| Personal cutoff | 5.6% | 10.0% |
+| Adaptive cutoff | 4.5% | 4.9% |
+| Retrain + LibEMG 0.90 | 23.3% | 37.2% |
+| **Retrain + adaptive cutoff** | **4.1%** | **4.7%** |
+
+Retraining plus the adaptive cutoff kept every person at or below every target in all four settings (24 or 8 motions, before or after surgery). With 8 motions it performed 79.6% of intended movements against 87.5% for retraining with LibEMG's 0.90, which misfired on 8.7%.
+
+One able-bodied person recorded daily for 121 days ([MultiDay](https://github.com/LibEMG/MultiDay)): trained on days 1 to 5, calibrated on 6 to 10, tested on 151,612 decisions over days 11 to 121. The personal cutoff drifted above its target at 4 of 6 levels; the adaptive cutoff stayed below every target, and at 5% performed more correct movements (68.6%) than the best fixed cutoff chosen in hindsight (66.9%). This person's signals changed little, so treat it as a check of the long-run guarantee, not as evidence about drift.
+
+### 6. Acting on what's certain helps grasping
 
 Three 3DC classes close the hand. Rejecting on the motion ("close") instead of the specific grip let user-specific models perform grip motions on 72% of grip decisions instead of 49%, at the same 4.6% misfire rate.
 
@@ -115,6 +131,10 @@ misfire rate over T decisions  ≤  target + (6 + η − τ₁) / (η T)
 | [3DC](https://github.com/libemg/3DCDataset) | 22 | Later session after a 5-minute break; 11 classes |
 | [CIIL electrode shift](https://github.com/LibEMG/CIILData) | 21 | 45-degree armband rotation |
 | [Fougner limb position](https://github.com/libemg/LimbPosition) | 12 | 4 new arm positions |
+| [TMR (Shirley Ryan AbilityLab)](https://github.com/LibEMG/TMR_ShirleyRyanAbilityLab) | 6 with transradial amputation | Later repetitions, same session; before and after reinnervation |
+| [MultiDay (Kaufmann et al.)](https://github.com/LibEMG/MultiDay) | 1 | 111 later days |
+
+The last two are reported separately from the 91-person pool.
 
 ## Reproduce
 
@@ -126,8 +146,10 @@ git clone https://github.com/UNNLobachevsky/EMG_data_for_gestures.git data/uci
 git clone https://github.com/libemg/3DCDataset.git data/3dc
 git clone https://github.com/LibEMG/CIILData.git data/ciil
 git clone https://github.com/libemg/LimbPosition.git data/limbpos
+git clone https://github.com/LibEMG/TMR_ShirleyRyanAbilityLab.git data/tmr    # 4 GB
+git clone https://github.com/LibEMG/MultiDay.git data/multiday                 # 2 GB
 
-python -m pytest tests contrib/libemg -q                                       # 267 tests
+python -m pytest tests contrib/libemg -q                                       # 269 tests
 python experiments/evaluate.py --dataset uci --data data/uci --vote 5 --personalize
 python experiments/evaluate.py --dataset 3dc --data data/3dc --vote 5 --personalize
 python experiments/evaluate.py --dataset uci --data data/uci --model RF
@@ -135,6 +157,12 @@ python experiments/drift.py --dataset ciil --data data/ciil/ElectrodeShift
 python experiments/drift.py --dataset limbpos --data data/limbpos/FougnerLimbPosition
 python experiments/drift.py --dataset uci --data data/uci
 python experiments/drift.py --dataset 3dc --data data/3dc
+python experiments/drift.py --dataset tmr_pre --data data/tmr
+python experiments/drift.py --dataset tmr_post --data data/tmr
+EIGHT="hand open,key grip,power grip,wrist supination,wrist pronation,wrist flexion,wrist extension,rest"
+python experiments/drift.py --dataset tmr_pre --data data/tmr --keep "$EIGHT"
+python experiments/drift.py --dataset tmr_post --data data/tmr --keep "$EIGHT"
+python experiments/drift.py --dataset multiday --data data/multiday              # about 10 minutes
 python experiments/groups.py --data data/3dc
 python experiments/paper_assets.py   # every number, table and figure in the paper and this README
 python experiments/build_demo.py     # docs/index.html
@@ -145,7 +173,7 @@ On a 2-core machine the full run takes about half an hour.
 ## Limits
 
 - Offline: recorded data replayed through the controller. No live user adapting in closed loop, no physical hand. Offline error is an imperfect proxy for real-time usability.
-- Able-bodied participants only; calibration and test on the same day.
+- Only six people with amputation, within one session; multi-day data from one able-bodied person whose signals changed little.
 - Feedback assumes a cued task. Daily use would need implicit signals, such as the user undoing a movement.
 - With feedback on 10% of decisions, the guarantee is in expectation and some users go over the target.
 - Conformal cutoffs need many calibration people and were conservative.

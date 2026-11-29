@@ -14,7 +14,7 @@ from .risk import (harmful, misfire_curve, voted_misfire_curve, vote_predict,
 from .cutoffs import ConformalCutoff, crc_threshold, personal_cutoff
 from .adaptive import AdaptiveCutoff, simulate
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __author__ = "Kishore Nuthalapati"
 
 __all__ = ["harmful", "ConformalCutoff", "AdaptiveCutoff", "crc_threshold", "personal_cutoff",
