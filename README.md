@@ -12,6 +12,12 @@
 
 Muscle-controlled prosthetic hands guess which motion the user wants and move only when the classifier is confident. The confidence cutoff is a fixed number, so nobody knows how often the hand will move the wrong way. **After a 45-degree armband shift, LibEMG's default cutoff of 0.90 moved the hand unintentionally on 44% of decisions, even with a model trained for each user.**
 
+**Headline results, 98 people across six public datasets:**
+
+- **People with amputation:** for six people with transradial amputation, LibEMG's 0.90 cutoff misfired on 30.7% of decisions with no deliberate change at all (worst person 57.3%). Retraining plus SteadyHand's adaptive cutoff kept every one of them under a 5% target (mean 4.1%, worst 4.7%).
+- **Armband shift:** retraining plus the adaptive cutoff kept 0 of 91 able-bodied users over a 5% target, against 44 of 91 with LibEMG's 0.90, at a cost of 2.9 points of correct movements.
+- **Four months of use:** on 111 later days of one person's recordings, the adaptive cutoff stayed under every target tested.
+
 SteadyHand picks the cutoff from a target instead, such as "move the wrong way on at most 5% of decisions":
 
 | | Guarantee | Needs |
